@@ -64,13 +64,20 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # The GitHub runner already ships an Android SDK, so we use that one and only
+      # add the exact components Godot 4.7 needs (no extra setup action required).
       - name: Install Android SDK components
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platform-tools" "build-tools;35.0.1" "platforms;android-35" "cmake;3.10.2.4988404" "ndk;28.1.13356709"
+          set -euo pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDKM="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -n "$SDKM"
+          echo "Using $SDKM"
+
+          PKGS=("platform-tools" "build-tools;35.0.1" "platforms;android-35" "cmake;3.10.2.4988404" "ndk;28.1.13356709")
+          { yes | "$SDKM" --sdk_root="$ANDROID_HOME" --licenses > /dev/null; } || true
+          "$SDKM" --sdk_root="$ANDROID_HOME" "${PKGS[@]}" || sudo -E "$SDKM" --sdk_root="$ANDROID_HOME" "${PKGS[@]}"
 
       - name: Install Godot and export templates
         run: |
